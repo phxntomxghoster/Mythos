@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mythos Arcade</title>
+<style>
+  :root {
+    --bg: #050d18;
+    --panel: #0b1a2c;
+    --line: #1d3a57;
+    --text: #e2e8f0;
+    --muted: #94a3b8;
+    --accent: #22d3ee;
+    --warn: #f59e0b;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; background: var(--bg); color: var(--text);
+    font-family: "Trebuchet MS", "Segoe UI", sans-serif;
+    display: flex; flex-direction: column; align-items: center; padding: 20px 14px;
+  }
+  h1 { margin: 0 0 14px; font-size: 1.5rem; letter-spacing: .02em; }
+  #menu { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-bottom: 14px; }
+  button {
+    background: var(--panel); color: var(--text); border: 1px solid var(--line);
+    border-radius: 8px; padding: 9px 14px; font: inherit; cursor: pointer;
+  }
+  button:hover { border-color: var(--accent); }
+  button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  button.active { background: var(--accent); color: #04121c; border-color: var(--accent); font-weight: 700; }
+  #stage { width: 100%; max-width: 900px; }
+  canvas { display: block; width: 100%; height: auto; background: #07111f; border: 1px solid var(--line); border-radius: 10px; }
+  #controls { margin-top: 10px; color: var(--muted); font-size: .92rem; line-height: 1.5; min-height: 3em; }
+  #status { margin-top: 8px; font-size: .9rem; color: var(--muted); }
+  #error {
+    display: none; max-width: 640px; margin: 12px 0; padding: 14px 16px;
+    border: 1px solid var(--warn); border-radius: 10px; background: #1c1405; color: #fde68a; line-height: 1.5;
+  }
+  #error code { background: #000; padding: 1px 5px; border-radius: 4px; }
+</style>
+</head>
+<body>
+  <h1>Mythos Arcade</h1>
+
+  <div id="error"></div>
+
+  <div id="menu" role="tablist" aria-label="Games"></div>
+
+  <div id="stage">
+    <canvas id="game" width="560" height="310" tabindex="0"></canvas>
+    <div id="controls"></div>
+    <div id="status"></div>
+    <button id="pause" style="margin-top:8px">Pause</button>
+  </div>
+
+  <script src="mythos_engine.js"></script>
+  <script>
+  (function () {
+    var errBox = document.getElementById('error');
+    function showError(html) { errBox.innerHTML = html; errBox.style.display = 'block'; }
+
+    if (!window.MythosGameEngine) {
+      document.getElementById('stage').style.display = 'none';
+      showError('The game engine did not load. Save the engine code as <code>mythos_engine.js</code> in the same folder as this page, then reload. If it is already there, open the browser console (F12) and look for a red error.');
+      return;
+    }
+
+    var Engine = window.MythosGameEngine;
+    var canvas = document.getElementById('game');
+    var statusEl = document.getElementById('status');
+    var controlsEl = document.getElementById('controls');
+    var pauseBtn = document.getElementById('pause');
+    var menu = document.getElementById('menu');
+
+    var GAMES = [
+      { id: 'warthog_drift_blitz', name: 'Warthog Drift', w: 550, h: 310,
+        help: 'WASD / arrows: drive. Shift: boost (ram skiffs). Mouse: aim turret. Click, Space or F: fire. Touch the purple rift twice and clear both skiffs to win. R: restart.' },
+      { id: 'five_sport_showdown', name: '5-Sport Showdown', w: 520, h: 310,
+        help: 'P1: WASD to move, Space to hit. First to 5 wins; the sport changes every 15 seconds. R: restart after a win.' },
+      { id: 'hallway_stunt_dummy', name: 'Stunt Dummy', w: 520, h: 310,
+        help: 'W/S: aim angle. Up/Down: power. Space: launch. A/D: spin in the air. Land on the green target. R: restart after clearing the course.' },
+      { id: 'spartan_drop_royale', name: 'Spartan Drop', w: 560, h: 330,
+        help: 'WASD: move. Shift: dash. Space or F: fire. E: build a wall (15 alloy). Walk over orange nodes for alloy. Stay inside the purple ring. R: redeploy.' }
+    ];
+
+    var current = null;
+    var buttons = {};
+
+    Engine.onError(function (e) {
+      statusEl.textContent = 'Engine error (' + e.code + '): ' + e.message;
+    });
+
+    function launch(game) {
+      if (current) { current.stop(); current = null; }
+      canvas.width = game.w;
+      canvas.height = game.h;
+      pauseBtn.textContent = 'Pause';
+      statusEl.textContent = '';
+      controlsEl.textContent = game.help;
+      Object.keys(buttons).forEach(function (id) {
+        buttons[id].classList.toggle('active', id === game.id);
+      });
+      current = Engine.startGame(game.id, canvas);
+      if (!current) statusEl.textContent = 'Could not start ' + game.name + '.';
+      canvas.focus();
+    }
+
+    GAMES.forEach(function (g) {
+      var b = document.createElement('button');
+      b.textContent = g.name;
+      b.addEventListener('click', function () { launch(g); });
+      menu.appendChild(b);
+      buttons[g.id] = b;
+    });
+
+    pauseBtn.addEventListener('click', function () {
+      if (!current) return;
+      current.setPaused(!current.isPaused());
+      pauseBtn.textContent = current.isPaused() ? 'Resume' : 'Pause';
+    });
+
+    Engine.on('end', function (e) {
+      if (e.reason === 'completed') statusEl.textContent = 'Finished. Press R to play again.';
+    });
+
+    launch(GAMES[0]);
+  })();
+  </script>
+</body>
+</html>
